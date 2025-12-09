@@ -18,11 +18,15 @@ class MovieAdapter(
         private val tvTitle: TextView = view.findViewById(R.id.tvTitle)
         private val tvYear: TextView = view.findViewById(R.id.tvYear)
         private val tvActors: TextView = view.findViewById(R.id.tvActors)
+        private val tvGenre: TextView = view.findViewById(R.id.tvGenre)
+        private val tvRating: TextView = view.findViewById(R.id.tvRating)
 
         fun bind(movie: MovieResponse, onMovieClick: (MovieResponse) -> Unit) {
             tvTitle.text = movie.title
             tvYear.text = movie.year.toString()
             tvActors.text = "Actores: ${movie.actors}"
+            tvGenre.text = "Género: Desconocido"
+            tvRating.text = "Edad: Desconocida"
             
             ivPoster.load(movie.posterUrl) {
                 crossfade(true)
