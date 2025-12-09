@@ -2,10 +2,15 @@ package com.chema.consumoapis
 
 import android.os.Bundle
 import android.util.Log
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import coil.load
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,8 +32,15 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        // Iniciamos la búsqueda al crear la Activity
-        searchMovie("patito")
+        val etQuery = findViewById<EditText>(R.id.etQuery)
+        val btnSearch = findViewById<Button>(R.id.btnSearch)
+
+        btnSearch.setOnClickListener {
+            val query = etQuery.text.toString()
+            if (query.isNotEmpty()) {
+                searchMovie(query)
+            }
+        }
     }
 
     /**
@@ -49,10 +61,38 @@ class MainActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).launch {
             // Nota: Usamos APIService::class.java ya que así nombramos la interfaz anteriormente
             val call = getRetrofit().create(APIService::class.java).findMovieByTitle(query)
-            val movie = call.body()
+            val response = call.body()
             runOnUiThread {
                 if (call.isSuccessful) {
-                    Log.d(TAG, "Respuesta del servidor: ${movie.toString()}")
+                    val movies = response?.description
+                    if (!movies.isNullOrEmpty()) {
+                        val movie = movies[0]
+                        
+                        // Mostrar datos en los TextViews
+                        findViewById<TextView>(R.id.tvTitle).text = "Título: ${movie.title}"
+                        findViewById<TextView>(R.id.tvYear).text = "Año: ${movie.year}"
+                        findViewById<TextView>(R.id.tvRank).text = "Ranking: ${movie.rank}"
+                        findViewById<TextView>(R.id.tvActors).text = "Actores: ${movie.actors}"
+
+                        // Cargar imagen con Coil
+                        val posterImageView: ImageView = findViewById(R.id.ivPoster)
+                        posterImageView.load(movie.posterUrl) {
+                            crossfade(true)
+                            placeholder(R.drawable.ic_launcher_background)
+                            error(R.drawable.ic_launcher_background) // Imagen en caso de error
+                        }
+                        
+                        // Log para depuración
+                        Log.d(TAG, "Título: ${movie.title} - Año: ${movie.year}")
+                    } else {
+                        Log.d(TAG, "No se encontraron películas.")
+                        // Opcional: limpiar los campos si no se encuentra nada
+                        findViewById<TextView>(R.id.tvTitle).text = "Título: No encontrado"
+                        findViewById<TextView>(R.id.tvYear).text = "Año: -"
+                        findViewById<TextView>(R.id.tvRank).text = "Ranking: -"
+                        findViewById<TextView>(R.id.tvActors).text = "Actores: -"
+                        findViewById<ImageView>(R.id.ivPoster).setImageDrawable(null)
+                    }
                 } else {
                     Log.e(TAG, "Error en la llamada: ${call.errorBody()?.string()}")
                 }
