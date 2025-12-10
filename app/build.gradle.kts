@@ -43,6 +43,19 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
+
+    // Lifecycle components (ViewModel, LiveData)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7")
+
+    // Retrofit para las llamadas a la API
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    // Convertidor Gson para serializar/deserializar JSON
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    
+    // Coil para cargar imágenes
+    implementation("io.coil-kt:coil:2.5.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

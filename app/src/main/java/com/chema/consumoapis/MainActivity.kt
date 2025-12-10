@@ -1,25 +1,30 @@
 package com.chema.consumoapis
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import android.util.Log
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import coil.load
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 
 class MainActivity : AppCompatActivity() {
 
-    private val TAG = "ConsumoAPIs"
+    private val viewModel: MainViewModel by viewModels()
+    private lateinit var adapter: MovieAdapter
+    
+    private lateinit var progressBar: ProgressBar
+    private lateinit var tvEmptyView: TextView
+    private lateinit var rvMovies: RecyclerView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,70 +37,65 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        initUI()
+        initObservers()
+    }
+
+    private fun initUI() {
         val etQuery = findViewById<EditText>(R.id.etQuery)
         val btnSearch = findViewById<Button>(R.id.btnSearch)
+        rvMovies = findViewById(R.id.rvMovies)
+        progressBar = findViewById(R.id.progressBar)
+        tvEmptyView = findViewById(R.id.tvEmptyView)
+
+        // Inicializamos el adapter con la lógica de click
+        adapter = MovieAdapter(emptyList()) { movie ->
+            if (movie.imdbUrl.isNotEmpty()) {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(movie.imdbUrl))
+                startActivity(intent)
+            } else {
+                Toast.makeText(this, "URL no disponible", Toast.LENGTH_SHORT).show()
+            }
+        }
+        
+        rvMovies.layoutManager = LinearLayoutManager(this)
+        rvMovies.adapter = adapter
 
         btnSearch.setOnClickListener {
             val query = etQuery.text.toString()
             if (query.isNotEmpty()) {
-                searchMovie(query)
+                viewModel.searchMovie(query)
             }
         }
     }
 
-    /**
-     * Configura y crea una instancia de Retrofit. Es una buena práctica
-     * centralizar esta configuración en una sola función.
-     */
-    private fun getRetrofit(): Retrofit {
-        return Retrofit.Builder()
-            .baseUrl("https://imdb.iamidiotareyoutoo.com") // URL Base para la búsqueda
-            .addConverterFactory(GsonConverterFactory.create()) // Conversor de JSON
-            .build()
-    }
+    private fun initObservers() {
+        viewModel.movies.observe(this) { movies ->
+            adapter.updateMovies(movies)
+            
+            if (movies.isEmpty()) {
+                tvEmptyView.visibility = View.VISIBLE
+                rvMovies.visibility = View.GONE
+            } else {
+                tvEmptyView.visibility = View.GONE
+                rvMovies.visibility = View.VISIBLE
+            }
+        }
 
-    /**
-     * Realiza la llamada a la API en un hilo secundario usando corutinas.
-     */
-    private fun searchMovie(query: String) {
-        CoroutineScope(Dispatchers.IO).launch {
-            // Nota: Usamos APIService::class.java ya que así nombramos la interfaz anteriormente
-            val call = getRetrofit().create(APIService::class.java).findMovieByTitle(query)
-            val response = call.body()
-            runOnUiThread {
-                if (call.isSuccessful) {
-                    val movies = response?.description
-                    if (!movies.isNullOrEmpty()) {
-                        val movie = movies[0]
-                        
-                        // Mostrar datos en los TextViews
-                        findViewById<TextView>(R.id.tvTitle).text = "Título: ${movie.title}"
-                        findViewById<TextView>(R.id.tvYear).text = "Año: ${movie.year}"
-                        findViewById<TextView>(R.id.tvRank).text = "Ranking: ${movie.rank}"
-                        findViewById<TextView>(R.id.tvActors).text = "Actores: ${movie.actors}"
+        viewModel.isLoading.observe(this) { isLoading ->
+            if (isLoading) {
+                progressBar.visibility = View.VISIBLE
+                rvMovies.visibility = View.GONE
+                tvEmptyView.visibility = View.GONE
+            } else {
+                progressBar.visibility = View.GONE
+                // La visibilidad de rvMovies/tvEmptyView se decide en el observer de movies
+            }
+        }
 
-                        // Cargar imagen con Coil
-                        val posterImageView: ImageView = findViewById(R.id.ivPoster)
-                        posterImageView.load(movie.posterUrl) {
-                            crossfade(true)
-                            placeholder(R.drawable.ic_launcher_background)
-                            error(R.drawable.ic_launcher_background) // Imagen en caso de error
-                        }
-                        
-                        // Log para depuración
-                        Log.d(TAG, "Título: ${movie.title} - Año: ${movie.year}")
-                    } else {
-                        Log.d(TAG, "No se encontraron películas.")
-                        // Opcional: limpiar los campos si no se encuentra nada
-                        findViewById<TextView>(R.id.tvTitle).text = "Título: No encontrado"
-                        findViewById<TextView>(R.id.tvYear).text = "Año: -"
-                        findViewById<TextView>(R.id.tvRank).text = "Ranking: -"
-                        findViewById<TextView>(R.id.tvActors).text = "Actores: -"
-                        findViewById<ImageView>(R.id.ivPoster).setImageDrawable(null)
-                    }
-                } else {
-                    Log.e(TAG, "Error en la llamada: ${call.errorBody()?.string()}")
-                }
+        viewModel.error.observe(this) { errorMessage ->
+            if (errorMessage != null) {
+                Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show()
             }
         }
     }
